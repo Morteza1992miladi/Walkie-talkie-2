@@ -25,47 +25,69 @@ jobs:
 
       - name: Configure Android SDK & Licenses
         run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMGR=""
-          if command -v sdkmanager >/dev/null 2>&1; then
-            SDKMGR="$(command -v sdkmanager)"
-          elif [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-            SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          else
-            SDKMGR="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
-          fi
-          if [ -n "$SDKMGR" ]; then
-            set +o pipefail
-            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
-            yes | "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-            RC=$?
-            set -o pipefail
-            if [ "$RC" -ne 0 ]; then
-              echo "sdkmanager exited with $RC" >> "$GITHUB_STEP_SUMMARY"
-              exit "$RC"
+          {
+            SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+            echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+            SDKMGR=""
+            if command -v sdkmanager >/dev/null 2>&1; then
+              SDKMGR="$(command -v sdkmanager)"
+            elif [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            else
+              SDKMGR="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
             fi
-          fi
+            echo "Using SDK_DIR=$SDK_DIR SDKMGR=$SDKMGR"
+            if [ -n "$SDKMGR" ]; then
+              set +o pipefail
+              yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+              yes | "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+              RC=$?
+              set -o pipefail
+              [ "$RC" -eq 0 ] || exit "$RC"
+            fi
+          } 2>&1 | tee -a /tmp/gradle-build.log
 
-      - name: Restore signing keystore
+      - name: Restore or Generate Signing Keystore
         run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
-          fi
-          keytool -list -keystore debug.keystore -storepass android >/dev/null
+          {
+            if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+            fi
+            if [ ! -s debug.keystore ]; then
+              echo "Generating fallback debug.keystore..."
+              keytool -genkeypair -noprompt \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            keytool -list -keystore debug.keystore -storepass android >/dev/null
+            echo "Keystore ready."
+          } 2>&1 | tee -a /tmp/gradle-build.log
 
       - name: Prepare gradlew
         run: |
-          sed -i 's/\r$//' gradlew
-          chmod +x gradlew
+          {
+            if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+              echo "Gradle wrapper missing, bootstrapping gradle 9.3.1..."
+              gradle wrapper --gradle-version 9.3.1
+            fi
+            sed -i 's/\r$//' gradlew
+            chmod +x gradlew
+            ls -la gradlew gradle/wrapper/
+          } 2>&1 | tee -a /tmp/gradle-build.log
 
       - name: Build Signed Release APK
         run: |
           ./gradlew assembleRelease --no-daemon --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dkotlin.daemon.jvm.options="-Xmx1024m" \
-            2>&1 | tee /tmp/gradle-build.log
+            2>&1 | tee -a /tmp/gradle-build.log
 
       - name: Build Signed Debug APK
         run: |
@@ -77,9 +99,13 @@ jobs:
       - name: Write Build Error Summary
         if: failure()
         run: |
-          echo "### Build Error Log (last 80 lines)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Build Error Log (last 100 lines)" >> "$GITHUB_STEP_SUMMARY"
           echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          tail -n 80 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY" || true
+          if [ -s /tmp/gradle-build.log ]; then
+            tail -n 100 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No log captured before failure." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Collect APK outputs
