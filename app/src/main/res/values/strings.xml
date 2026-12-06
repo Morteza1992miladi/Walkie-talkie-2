@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">WaveLink</string>
+    <string name="service_notification_title">WaveLink Intercom Active</string>
+    <string name="service_notification_text">Encrypted channel standby in background</string>
+    <string name="service_action_disconnect">Disconnect</string>
+    <string name="incoming_call_channel_name">Incoming Intercom Calls</string>
+    <string name="intercom_channel_name">Active Radio Link</string>
+</resources>
