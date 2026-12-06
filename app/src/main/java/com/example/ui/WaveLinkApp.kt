@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
@@ -35,11 +37,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
@@ -65,8 +69,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AppTab
 import com.example.data.model.ConnectionStatus
 import com.example.i18n.AppTranslations
@@ -109,107 +115,159 @@ fun WaveLinkApp(
 
                 Scaffold(
                     contentWindowInsets = WindowInsets.navigationBars,
+                    containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp
+                            tonalElevation = 0.dp
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .statusBarsPadding()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Column {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .clickable { viewModel.setSettingsOpen(true) }
+                                        .fillMaxWidth()
+                                        .statusBarsPadding()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    val avatarBmp = remember(uiState.avatarBase64) {
-                                        uiState.avatarBase64?.let { b64 ->
-                                            runCatching {
-                                                val bytes = Base64.decode(b64, Base64.DEFAULT)
-                                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                            }.getOrNull()
-                                        }
-                                    }
-                                    Box(
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(WaveLinkColors.OrangePrimary.copy(alpha = 0.2f)),
-                                        contentAlignment = Alignment.Center
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { viewModel.setSettingsOpen(true) }
+                                            .padding(vertical = 2.dp, horizontal = 2.dp)
                                     ) {
+                                        Text(
+                                            text = strings.brand,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (uiState.status == ConnectionStatus.CONNECTED) {
+                                            Spacer(Modifier.width(8.dp))
+                                            Surface(
+                                                color = WaveLinkColors.EmeraldOnline.copy(alpha = 0.14f),
+                                                shape = CircleShape
+                                            ) {
+                                                Text(
+                                                    text = "${uiState.channelCode} · ${formatDurationSeconds(uiState.callDurationSeconds)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = WaveLinkColors.EmeraldDark,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        }
+                                        val avatarBmp = remember(uiState.avatarBase64) {
+                                            uiState.avatarBase64?.let { b64 ->
+                                                runCatching {
+                                                    val bytes = Base64.decode(b64, Base64.DEFAULT)
+                                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                                }.getOrNull()
+                                            }
+                                        }
                                         if (avatarBmp != null) {
+                                            Spacer(Modifier.width(8.dp))
                                             Image(
                                                 bitmap = avatarBmp.asImageBitmap(),
                                                 contentDescription = "Operator Avatar",
                                                 contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
                                             )
-                                        } else {
-                                            Icon(Icons.Default.Radio, contentDescription = strings.brand, tint = WaveLinkColors.OrangeBright)
                                         }
                                     }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column {
-                                        Text(strings.brand, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            if (uiState.status == ConnectionStatus.CONNECTED) {
-                                                "${uiState.channelCode} · ${formatDurationSeconds(uiState.callDurationSeconds)}"
-                                            } else {
-                                                uiState.deviceName
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (uiState.status == ConnectionStatus.CONNECTED) WaveLinkColors.EmeraldOnline else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { viewModel.setScreenLocked(true) },
-                                        modifier = Modifier.testTag("lock_screen_button")
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Icon(Icons.Default.Lock, contentDescription = strings.screenLock)
-                                    }
-                                    IconButton(
-                                        onClick = { viewModel.setSettingsOpen(true) },
-                                        modifier = Modifier.testTag("open_settings_button")
-                                    ) {
-                                        Icon(Icons.Default.Settings, contentDescription = strings.accountTitle)
+                                        Surface(
+                                            color = WaveLinkColors.Slate900,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable { viewModel.setScreenLocked(true) }
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("lock_screen_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Lock,
+                                                    contentDescription = strings.screenLock,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = strings.screenLock,
+                                                    color = Color.White,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { viewModel.setSettingsOpen(true) },
+                                            modifier = Modifier.testTag("open_settings_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Settings,
+                                                contentDescription = strings.accountTitle,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
+                                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                             }
                         }
                     },
                     bottomBar = {
                         if (!isWide) {
-                            NavigationBar {
-                                NavigationBarItem(
-                                    selected = uiState.activeTab == AppTab.RADIO,
-                                    onClick = { viewModel.selectTab(AppTab.RADIO) },
-                                    icon = { Icon(Icons.Default.Radio, contentDescription = strings.tabRadio) },
-                                    label = { Text(strings.tabRadio) },
-                                    modifier = Modifier.testTag("nav_tab_radio")
-                                )
-                                NavigationBarItem(
-                                    selected = uiState.activeTab == AppTab.HISTORY,
-                                    onClick = { viewModel.selectTab(AppTab.HISTORY) },
-                                    icon = { Icon(Icons.Default.History, contentDescription = strings.tabHistory) },
-                                    label = { Text(strings.tabHistory) },
-                                    modifier = Modifier.testTag("nav_tab_history")
-                                )
-                                NavigationBarItem(
-                                    selected = uiState.activeTab == AppTab.LANGUAGE,
-                                    onClick = { viewModel.selectTab(AppTab.LANGUAGE) },
-                                    icon = { Icon(Icons.Default.Language, contentDescription = strings.tabLanguage) },
-                                    label = { Text(strings.tabLanguage) },
-                                    modifier = Modifier.testTag("nav_tab_language")
-                                )
+                            Column {
+                                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 0.dp
+                                ) {
+                                    val navColors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = WaveLinkColors.OrangePrimary,
+                                        selectedTextColor = WaveLinkColors.OrangePrimary,
+                                        indicatorColor = Color.Transparent,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    NavigationBarItem(
+                                        selected = uiState.activeTab == AppTab.RADIO,
+                                        onClick = { viewModel.selectTab(AppTab.RADIO) },
+                                        icon = { Icon(Icons.Default.Radio, contentDescription = strings.tabRadio) },
+                                        label = { Text(strings.tabRadio, fontWeight = if (uiState.activeTab == AppTab.RADIO) FontWeight.Bold else FontWeight.Medium) },
+                                        colors = navColors,
+                                        modifier = Modifier.testTag("nav_tab_radio")
+                                    )
+                                    NavigationBarItem(
+                                        selected = uiState.activeTab == AppTab.HISTORY,
+                                        onClick = { viewModel.selectTab(AppTab.HISTORY) },
+                                        icon = { Icon(Icons.Default.History, contentDescription = strings.tabHistory) },
+                                        label = { Text(strings.tabHistory, fontWeight = if (uiState.activeTab == AppTab.HISTORY) FontWeight.Bold else FontWeight.Medium) },
+                                        colors = navColors,
+                                        modifier = Modifier.testTag("nav_tab_history")
+                                    )
+                                    NavigationBarItem(
+                                        selected = uiState.activeTab == AppTab.LANGUAGE,
+                                        onClick = { viewModel.selectTab(AppTab.LANGUAGE) },
+                                        icon = { Icon(Icons.Default.Language, contentDescription = strings.tabLanguage) },
+                                        label = { Text(strings.tabLanguage, fontWeight = if (uiState.activeTab == AppTab.LANGUAGE) FontWeight.Bold else FontWeight.Medium) },
+                                        colors = navColors,
+                                        modifier = Modifier.testTag("nav_tab_language")
+                                    )
+                                }
                             }
                         }
                     }

@@ -111,9 +111,11 @@ fun RadarPanel(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = MaterialTheme.shapes.large
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -262,8 +264,10 @@ fun RadarPanel(
                                             passPromptPeerId = if (passPromptPeerId == peer.radarId) null else peer.radarId
                                         }
                                     },
+                                    shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isRingSent) WaveLinkColors.EmeraldDark else MaterialTheme.colorScheme.primary
+                                        containerColor = if (isRingSent) WaveLinkColors.EmeraldDark else WaveLinkColors.OrangePrimary,
+                                        contentColor = Color.White
                                     ),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -383,15 +387,26 @@ fun RadarPanel(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = onGenerateHostPairing,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = WaveLinkColors.OrangePrimary,
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
                                     .testTag("create_offline_host_button")
                             ) {
-                                Text(strings.createOfflineHost, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(strings.createOfflineHost, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(
+                            Button(
                                 onClick = onOpenQrScanner,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -414,15 +429,17 @@ fun RadarPanel(
                                     contentDescription = "Pairing QR Code",
                                     modifier = Modifier
                                         .size(180.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(16.dp))
                                         .background(Color.White)
-                                        .padding(8.dp)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                        .padding(10.dp)
                                 )
                                 OutlinedButton(
                                     onClick = {
                                         clipboard.setText(AnnotatedString(offlinePairingCode))
                                         copiedFlag = true
-                                    }
+                                    },
+                                    shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = strings.copyCodeBtn, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
@@ -440,6 +457,7 @@ fun RadarPanel(
                             label = { Text(strings.pasteCodePlaceholder) },
                             isError = pairingError,
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -447,11 +465,16 @@ fun RadarPanel(
                                 val ok = onApplyPairingCode(pasteCode)
                                 if (!ok) pairingError = true else pasteCode = ""
                             },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = WaveLinkColors.Slate900,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
+                                .height(50.dp)
                         ) {
-                            Text(strings.applyCodeBtn)
+                            Text(strings.applyCodeBtn, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

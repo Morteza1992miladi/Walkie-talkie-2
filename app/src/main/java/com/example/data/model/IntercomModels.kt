@@ -70,7 +70,7 @@ enum class ThemeMode {
 
 @Serializable
 data class ThemeConfig(
-    val mode: ThemeMode = ThemeMode.DARK,
+    val mode: ThemeMode = ThemeMode.LIGHT,
     val lightStart: String = "07:00",
     val darkStart: String = "19:00"
 )

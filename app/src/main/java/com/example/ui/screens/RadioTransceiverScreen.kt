@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -205,6 +209,47 @@ fun RadioTransceiverScreen(
                 }
             }
             item {
+                PttTransceiverDeck(
+                    strings = strings,
+                    uiState = uiState,
+                    spectrum = spectrum,
+                    onStartTalking = onStartTalking,
+                    onStopTalking = onStopTalking,
+                    onToggleOpenMic = onToggleOpenMic,
+                    onToggleVideoCall = onToggleVideoCall,
+                    onOpenCameraModal = onOpenCameraModal,
+                    onSelectLens = onSelectLens
+                )
+            }
+            item {
+                QuickStatusAndSosCard(
+                    strings = strings,
+                    uiState = uiState,
+                    isConnected = false,
+                    sosConfirmPending = sosConfirmPending,
+                    customStatusDraft = customStatusDraft,
+                    onCustomStatusDraftChange = { customStatusDraft = it },
+                    onAddCustomStatus = onAddCustomStatus,
+                    onRemoveCustomStatus = onRemoveCustomStatus,
+                    onSendStatus = onSendStatus,
+                    onSosClick = {
+                        if (!sosConfirmPending) {
+                            sosConfirmPending = true
+                        } else {
+                            sosConfirmPending = false
+                            onSendSos()
+                        }
+                    }
+                )
+            }
+            item {
+                ConnectedPeersCard(
+                    strings = strings,
+                    uiState = uiState,
+                    onInviteRadarPeer = onInviteRadarPeer
+                )
+            }
+            item {
                 NightTorchCard(
                     strings = strings,
                     uiState = uiState,
@@ -218,9 +263,11 @@ fun RadioTransceiverScreen(
             // CONNECTED STATE
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large
+                    shape = RoundedCornerShape(22.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -307,6 +354,7 @@ fun RadioTransceiverScreen(
                     onStopTalking = onStopTalking,
                     onToggleOpenMic = onToggleOpenMic,
                     onToggleVideoCall = onToggleVideoCall,
+                    onOpenCameraModal = onOpenCameraModal,
                     onSelectLens = onSelectLens
                 )
             }
@@ -314,9 +362,11 @@ fun RadioTransceiverScreen(
             // Target Recipient & Quick Media Buttons
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large
+                    shape = RoundedCornerShape(22.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (uiState.peers.isNotEmpty()) {
@@ -419,9 +469,11 @@ fun RadioTransceiverScreen(
             // Encrypted Feed & Text Input
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large
+                    shape = RoundedCornerShape(22.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         uiState.remoteTypingName?.let { typing ->
@@ -459,6 +511,8 @@ fun RadioTransceiverScreen(
                                 },
                                 placeholder = { Text(strings.messagePlaceholder) },
                                 singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = waveLinkInputColors(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("chat_message_input")
@@ -470,6 +524,8 @@ fun RadioTransceiverScreen(
                                         messageDraft = ""
                                     }
                                 },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = WaveLinkColors.OrangePrimary),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("send_text_button")
@@ -483,89 +539,25 @@ fun RadioTransceiverScreen(
 
             // Quick Field Statuses + SOS
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(strings.quickStatusTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                strings.statusOnTower,
-                                strings.statusPowerOff,
-                                strings.statusRadioCheck,
-                                strings.statusNeedBackup,
-                                strings.statusAllClear
-                            ).forEach { label ->
-                                OutlinedButton(onClick = { onSendStatus(label) }) {
-                                    Text(label)
-                                }
-                            }
-                            uiState.customStatuses.forEach { custom ->
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { onSendStatus(custom) },
-                                    label = { Text(custom) },
-                                    trailingIcon = {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Delete status",
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clickable { onRemoveCustomStatus(custom) }
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = customStatusDraft,
-                                onValueChange = { customStatusDraft = it },
-                                placeholder = { Text("+ Status") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = {
-                                    if (customStatusDraft.isNotBlank()) {
-                                        onAddCustomStatus(customStatusDraft)
-                                        customStatusDraft = ""
-                                    }
-                                },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add custom status")
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                if (!sosConfirmPending) {
-                                    sosConfirmPending = true
-                                } else {
-                                    sosConfirmPending = false
-                                    onSendSos()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = WaveLinkColors.RedSos),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .testTag("sos_button")
-                        ) {
-                            Icon(Icons.Default.Warning, contentDescription = strings.sosButton)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (sosConfirmPending) strings.sosConfirm else strings.sosButton, fontWeight = FontWeight.Bold)
+                QuickStatusAndSosCard(
+                    strings = strings,
+                    uiState = uiState,
+                    isConnected = true,
+                    sosConfirmPending = sosConfirmPending,
+                    customStatusDraft = customStatusDraft,
+                    onCustomStatusDraftChange = { customStatusDraft = it },
+                    onAddCustomStatus = onAddCustomStatus,
+                    onRemoveCustomStatus = onRemoveCustomStatus,
+                    onSendStatus = onSendStatus,
+                    onSosClick = {
+                        if (!sosConfirmPending) {
+                            sosConfirmPending = true
+                        } else {
+                            sosConfirmPending = false
+                            onSendSos()
                         }
                     }
-                }
+                )
             }
 
             item {
@@ -582,11 +574,13 @@ fun RadioTransceiverScreen(
             // Inline Audio Boost & Quality + Peers Online
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.large
+                    shape = RoundedCornerShape(22.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             "${strings.audioVolumeLabel}: ${(uiState.audioSettings.speakerGain * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelLarge
@@ -594,7 +588,11 @@ fun RadioTransceiverScreen(
                         Slider(
                             value = uiState.audioSettings.speakerGain,
                             onValueChange = onSpeakerGainChange,
-                            valueRange = 0.3f..3.0f
+                            valueRange = 0.3f..3.0f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = WaveLinkColors.OrangePrimary,
+                                activeTrackColor = WaveLinkColors.OrangePrimary
+                            )
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -608,6 +606,10 @@ fun RadioTransceiverScreen(
                                     selected = uiState.audioSettings.audioQuality == q,
                                     onClick = { onAudioQualityChange(q) },
                                     label = { Text(label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = WaveLinkColors.OrangePrimary,
+                                        selectedLabelColor = Color.White
+                                    ),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -621,76 +623,16 @@ fun RadioTransceiverScreen(
                             Text(strings.windFilterShort, style = MaterialTheme.typography.bodyMedium)
                             Switch(checked = uiState.audioSettings.noiseSuppression, onCheckedChange = onWindFilterChange)
                         }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.People, contentDescription = strings.peersOnline, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("${strings.peersOnline} (${uiState.peers.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        if (uiState.peers.isEmpty()) {
-                            Text(strings.noPeers, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val onlineRadar = if (uiState.mode == TransportMode.INTERNET) {
-                                uiState.radarPeers.filter { it.supportsInternet || it.transportHint == "internet" }
-                            } else {
-                                uiState.radarPeers
-                            }
-                            if (onlineRadar.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = if (uiState.mode == TransportMode.INTERNET) strings.onlineRadarTitle else strings.radarTitle,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                onlineRadar.forEach { rp ->
-                                    val isSent = uiState.ringSentToRadarId == rp.radarId
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = MaterialTheme.shapes.small,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(rp.deviceName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(rp.radarId, style = MaterialTheme.typography.labelSmall, color = WaveLinkColors.EmeraldOnline)
-                                            }
-                                            Button(
-                                                onClick = { onInviteRadarPeer(rp) },
-                                                modifier = Modifier.minimumInteractiveComponentSize()
-                                            ) {
-                                                Icon(Icons.Default.Call, contentDescription = strings.radarSendCallReq, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(if (isSent) strings.radarCallReqSent else strings.radarSendCallReq)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            uiState.peers.forEach { p ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(p.deviceName, fontWeight = FontWeight.SemiBold)
-                                        if (p.isTalking) {
-                                            Text(strings.talkingNow, color = WaveLinkColors.EmeraldOnline, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
+            }
+
+            item {
+                ConnectedPeersCard(
+                    strings = strings,
+                    uiState = uiState,
+                    onInviteRadarPeer = onInviteRadarPeer
+                )
             }
         }
     }
@@ -800,4 +742,246 @@ fun formatDurationSeconds(totalSeconds: Long): String {
     val m = (totalSeconds % 3600) / 60
     val s = totalSeconds % 60
     return if (h > 0) "%02d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickStatusAndSosCard(
+    strings: AppStrings,
+    uiState: IntercomUiState,
+    isConnected: Boolean,
+    sosConfirmPending: Boolean,
+    customStatusDraft: String,
+    onCustomStatusDraftChange: (String) -> Unit,
+    onAddCustomStatus: (String) -> Unit,
+    onRemoveCustomStatus: (String) -> Unit,
+    onSendStatus: (String) -> Unit,
+    onSosClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.quickStatusTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = onSosClick,
+                    enabled = isConnected,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WaveLinkColors.RedSos,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFFEF9A9A),
+                        disabledContentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("sos_button")
+                ) {
+                    Icon(Icons.Default.Warning, contentDescription = strings.sosButton, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (sosConfirmPending) strings.sosConfirm else strings.sosButton,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    strings.statusOnTower,
+                    strings.statusPowerOff,
+                    strings.statusRadioCheck,
+                    strings.statusNeedBackup,
+                    strings.statusAllClear
+                ).forEach { label ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = isConnected) { onSendStatus(label) }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        )
+                    }
+                }
+                uiState.customStatuses.forEach { custom ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { if (isConnected) onSendStatus(custom) },
+                        label = { Text(custom) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Delete status",
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { onRemoveCustomStatus(custom) }
+                            )
+                        }
+                    )
+                }
+            }
+
+            if (isConnected) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = customStatusDraft,
+                        onValueChange = onCustomStatusDraftChange,
+                        placeholder = { Text("+ Status") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = waveLinkInputColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            if (customStatusDraft.isNotBlank()) {
+                                onAddCustomStatus(customStatusDraft)
+                                onCustomStatusDraftChange("")
+                            }
+                        },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add custom status")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectedPeersCard(
+    strings: AppStrings,
+    uiState: IntercomUiState,
+    onInviteRadarPeer: (RadarPeer) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.People,
+                        contentDescription = strings.peersOnline,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.peersOnline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "${uiState.peers.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (uiState.peers.isEmpty()) {
+                Text(
+                    strings.noPeers,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val onlineRadar = if (uiState.mode == TransportMode.INTERNET) {
+                    uiState.radarPeers.filter { it.supportsInternet || it.transportHint == "internet" }
+                } else {
+                    uiState.radarPeers
+                }
+                if (uiState.status == ConnectionStatus.CONNECTED && onlineRadar.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (uiState.mode == TransportMode.INTERNET) strings.onlineRadarTitle else strings.radarTitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = WaveLinkColors.OrangePrimary
+                    )
+                    onlineRadar.forEach { rp ->
+                        val isSent = uiState.ringSentToRadarId == rp.radarId
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(rp.deviceName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(rp.radarId, style = MaterialTheme.typography.labelSmall, color = WaveLinkColors.EmeraldDark)
+                                }
+                                Button(
+                                    onClick = { onInviteRadarPeer(rp) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = WaveLinkColors.OrangePrimary),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = strings.radarSendCallReq, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (isSent) strings.radarCallReqSent else strings.radarSendCallReq)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                uiState.peers.forEach { p ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(p.deviceName, fontWeight = FontWeight.SemiBold)
+                            if (p.isTalking) {
+                                Text(strings.talkingNow, color = WaveLinkColors.EmeraldDark, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
