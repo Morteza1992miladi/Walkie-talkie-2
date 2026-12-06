@@ -37,8 +37,15 @@ jobs:
             SDKMGR="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
           fi
           if [ -n "$SDKMGR" ]; then
+            set +o pipefail
             yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
             yes | "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+            RC=$?
+            set -o pipefail
+            if [ "$RC" -ne 0 ]; then
+              echo "sdkmanager exited with $RC" >> "$GITHUB_STEP_SUMMARY"
+              exit "$RC"
+            fi
           fi
 
       - name: Restore signing keystore
@@ -46,24 +53,42 @@ jobs:
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
           fi
+          keytool -list -keystore debug.keystore -storepass android >/dev/null
 
       - name: Prepare gradlew
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
-      - name: Build Signed Release & Debug APKs
-        run: ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+      - name: Build Signed Release APK
+        run: |
+          ./gradlew assembleRelease --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvm.options="-Xmx1024m" \
+            2>&1 | tee /tmp/gradle-build.log
+
+      - name: Build Signed Debug APK
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvm.options="-Xmx1024m" \
+            2>&1 | tee -a /tmp/gradle-build.log
+
+      - name: Write Build Error Summary
+        if: failure()
+        run: |
+          echo "### Build Error Log (last 80 lines)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 80 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Collect APK outputs
         run: |
           mkdir -p artifacts
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk artifacts/WaveLink-release.apk
-          fi
-          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk artifacts/WaveLink-debug.apk
-          fi
+          REL_APK="$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n1 || true)"
+          DBG_APK="$(find app/build/outputs/apk/debug -name '*.apk' -type f | head -n1 || true)"
+          [ -n "$REL_APK" ] && cp "$REL_APK" artifacts/WaveLink-release.apk
+          [ -n "$DBG_APK" ] && cp "$DBG_APK" artifacts/WaveLink-debug.apk
           ls -lh artifacts
 
       - name: Upload APK Artifacts
